@@ -28,14 +28,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.chat.ChatType
 import net.kyori.adventure.chat.SignedMessage
+import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Registry
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 
 @Suppress("UnstableApiUsage", "NAME_SHADOWING")
 object ChattyCommands {
@@ -292,16 +296,27 @@ object ChattyCommands {
                         }
                     }
                 } else if (!chatty.config.chat.disableChatSigning && signedMessage != null) {
-                    val audience = channel.getAudience(this)
-                    audience.forEach {
-                        it.sendMessage(
-                            signedMessage,
-                            ChatType.CHAT.bind(appendChannelFormat(Component.empty(), this, channel))
-                        )
-                    }
+                    val sender = appendChannelFormat(Component.empty(), this, channel)
+                    channel.getAudience(this).forEach { it.sendSignedChannelMessage(signedMessage, channel, sender) }
                 }
             }
         }
+    }
+
+    private val missingChatTypes = ConcurrentHashMap.newKeySet<String>()
+
+    private fun Audience.sendSignedChannelMessage(message: SignedMessage, channel: ChattyChannel, sender: Component) {
+        val chatType = channel.chatType?.takeUnless { it in missingChatTypes }
+        if (chatType != null) {
+            // The chat type's style colours the sender too, so the prefix is reset to the default white
+            val whiteSender = Component.empty().color(NamedTextColor.WHITE).append(sender)
+            // Paper throws when the key is not in the chat_type registry, which the API cannot query beforehand
+            runCatching { return sendMessage(message, ChatType.chatType(Key.key(chatType)).bind(whiteSender)) }.onFailure {
+                if (missingChatTypes.add(chatType))
+                    chatty.logger.warning("Chat type $chatType for channel ${channel.key} is not registered, falling back to minecraft:chat")
+            }
+        }
+        sendMessage(message, ChatType.CHAT.bind(sender))
     }
 
     fun swapChannel(player: Player, newChannel: ChattyChannel?) {

@@ -24,6 +24,7 @@ data class ChattyChannel(
     @SerialName("messageColor") val _messageColor: String? = "white",
     val channelRadius: Int = 0,
     val channelAliases: List<String> = listOf(),
+    val chatType: String? = null,
 ) {
 
     @Serializable
