@@ -3,6 +3,7 @@ package com.mineinabyss.chatty.helpers
 import com.mineinabyss.chatty.ChattyChannel
 import com.mineinabyss.chatty.ChattyConfig.Chat.FilterFormat
 import com.mineinabyss.chatty.chatty
+import com.mineinabyss.chatty.chattyProxyChannel
 import com.mineinabyss.chatty.components.ChannelData
 import com.mineinabyss.chatty.components.ChannelType
 import com.mineinabyss.chatty.components.chattyNickname
@@ -139,6 +140,15 @@ fun appendChannelFormat(message: Component, player: Player, channel: ChattyChann
     val parsedMessage = Component.empty().color(channel.messageColor).append(message)
 
     return Component.textOfChildren(parsedFormat, parsedMessage)
+}
+
+fun Player.simpleChatMessage(message: Component): Component =
+    Component.textOfChildren(name().style(Style.style(TextDecoration.ITALIC)), Component.text(": "), message)
+
+fun forwardToProxy(player: Player, channelId: String, channel: ChattyChannel, message: Component, simpleMessage: Component) {
+    if (!channel.proxy) return
+    val proxyMessage = Component.textOfChildren(player.name(), Component.text(channelId), message, simpleMessage)
+    player.sendPluginMessage(chatty, chattyProxyChannel, gson.serialize(proxyMessage).toByteArray())
 }
 
 fun Component.hoverEventShowText(text: Component) = this.hoverEvent(HoverEventSource.unbox(HoverEvent.showText(text)))

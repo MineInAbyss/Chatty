@@ -296,8 +296,12 @@ object ChattyCommands {
                         }
                     }
                 } else if (!chatty.config.chat.disableChatSigning && signedMessage != null) {
+                    val content = Component.text(signedMessage.message())
+                    if (handleChatFilters(content, this, null, false) == null) return
+
                     val sender = appendChannelFormat(Component.empty(), this, channel)
                     channel.getAudience(this).forEach { it.sendSignedChannelMessage(signedMessage, channel, sender) }
+                    forwardToProxy(this, channelId, channel, appendChannelFormat(content, this, channel), simpleChatMessage(content))
                 }
             }
         }
